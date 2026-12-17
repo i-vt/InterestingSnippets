@@ -54,6 +54,7 @@ Each entry should have the following:
 * Interaction behavior: navigation, form validation timing, modals
 * Accessibility at the component level: contrast, focus states, keyboard support, ARIA
 * Logo files and placement (unless you keep a separate brand book)
+* UI microinteractions / microanimation / UI animation / UX motion design, including but not limited to code snippets, justification why it fits this project, 
 
 ## Deployment
 * Create deployment scripts, assume it will be deployed on debian 12 / 13. 
