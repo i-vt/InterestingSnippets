@@ -1,0 +1,195 @@
+import hashlib
+import hmac
+import os
+import tempfile
+
+MAGIC = b"PEF1"                 # File-format identifier/version
+SALT_SIZE = 16
+NONCE_SIZE = 16
+TAG_SIZE = 32
+KDF_ITERATIONS = 600_000
+HEADER_SIZE = len(MAGIC) + SALT_SIZE + NONCE_SIZE + 4
+CHUNK_SIZE = 1024 * 1024        # 1 MiB
+
+
+def encrypt_file(input_path, output_path, password: str) -> None:
+    """Encrypt input_path into output_path using password."""
+    if not isinstance(password, str) or not password:
+        raise ValueError("Password must be a non-empty string.")
+
+    salt = os.urandom(SALT_SIZE)
+    nonce = os.urandom(NONCE_SIZE)
+    header = (
+        MAGIC
+        + salt
+        + nonce
+        + KDF_ITERATIONS.to_bytes(4, "big")
+    )
+
+    key_material = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt,
+        KDF_ITERATIONS,
+        dklen=64,
+    )
+    encryption_key = key_material[:32]
+    authentication_key = key_material[32:]
+
+    mac = hmac.new(authentication_key, header, hashlib.sha256)
+    counter = 0
+
+    # Write to a temporary file first, then atomically replace the output.
+    output_directory = os.path.dirname(os.path.abspath(output_path))
+    temp_fd, temp_path = tempfile.mkstemp(
+        prefix=".encrypt-", dir=output_directory
+    )
+
+    try:
+        with os.fdopen(temp_fd, "wb") as destination:
+            destination.write(header)
+
+            with open(input_path, "rb") as source:
+                while chunk := source.read(CHUNK_SIZE):
+                    encrypted_chunk = bytearray()
+
+                    for offset in range(0, len(chunk), 32):
+                        block = chunk[offset:offset + 32]
+                        mask = hmac.new(
+                            encryption_key,
+                            nonce + counter.to_bytes(8, "big"),
+                            hashlib.sha256,
+                        ).digest()
+
+                        encrypted_chunk.extend(
+                            plain_byte ^ mask_byte
+                            for plain_byte, mask_byte in zip(block, mask)
+                        )
+                        counter += 1
+
+                    encrypted_chunk = bytes(encrypted_chunk)
+                    destination.write(encrypted_chunk)
+                    mac.update(encrypted_chunk)
+
+            destination.write(mac.digest())
+
+        os.replace(temp_path, output_path)
+
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
+def decrypt_file(input_path, output_path, password: str) -> None:
+    """Decrypt input_path into output_path using password."""
+    if not isinstance(password, str) or not password:
+        raise ValueError("Password must be a non-empty string.")
+
+    # First pass: read the header and authenticate the ciphertext.
+    with open(input_path, "rb") as source:
+        header = source.read(HEADER_SIZE)
+
+        if len(header) != HEADER_SIZE or header[:4] != MAGIC:
+            raise ValueError("Invalid or unsupported encrypted file.")
+
+        salt = header[4:20]
+        nonce = header[20:36]
+        iterations = int.from_bytes(header[36:40], "big")
+
+        # Also prevents malicious files from requesting extreme KDF workloads.
+        if not 100_000 <= iterations <= 10_000_000:
+            raise ValueError("Invalid key-derivation settings.")
+
+        ciphertext_size = (
+            os.fstat(source.fileno()).st_size - HEADER_SIZE - TAG_SIZE
+        )
+        if ciphertext_size < 0:
+            raise ValueError("Invalid or truncated encrypted file.")
+
+        key_material = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            salt,
+            iterations,
+            dklen=64,
+        )
+        encryption_key = key_material[:32]
+        authentication_key = key_material[32:]
+
+        mac = hmac.new(authentication_key, header, hashlib.sha256)
+        remaining = ciphertext_size
+
+        while remaining:
+            chunk = source.read(min(CHUNK_SIZE, remaining))
+            if not chunk:
+                raise ValueError("Truncated encrypted file.")
+
+            mac.update(chunk)
+            remaining -= len(chunk)
+
+        stored_tag = source.read(TAG_SIZE)
+
+        if (
+            len(stored_tag) != TAG_SIZE
+            or not hmac.compare_digest(stored_tag, mac.digest())
+        ):
+            raise ValueError(
+                "Wrong password, or the file was corrupted or modified."
+            )
+
+    # Second pass: authentication succeeded, so decrypt the ciphertext.
+    output_directory = os.path.dirname(os.path.abspath(output_path))
+    temp_fd, temp_path = tempfile.mkstemp(
+        prefix=".decrypt-", dir=output_directory
+    )
+
+    try:
+        with os.fdopen(temp_fd, "wb") as destination:
+            with open(input_path, "rb") as source:
+                source.seek(HEADER_SIZE)
+                remaining = ciphertext_size
+                counter = 0
+
+                while remaining:
+                    chunk = source.read(min(CHUNK_SIZE, remaining))
+                    if not chunk:
+                        raise ValueError("Truncated encrypted file.")
+
+                    decrypted_chunk = bytearray()
+
+                    for offset in range(0, len(chunk), 32):
+                        block = chunk[offset:offset + 32]
+                        mask = hmac.new(
+                            encryption_key,
+                            nonce + counter.to_bytes(8, "big"),
+                            hashlib.sha256,
+                        ).digest()
+
+                        decrypted_chunk.extend(
+                            encrypted_byte ^ mask_byte
+                            for encrypted_byte, mask_byte in zip(block, mask)
+                        )
+                        counter += 1
+
+                    destination.write(decrypted_chunk)
+                    remaining -= len(chunk)
+
+        os.replace(temp_path, output_path)
+
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
+# Example usage:
+encrypt_file(
+    "document.pdf",
+    "document.pdf.enc",
+    "use-a-long-and-unique-passphrase",
+)
+
+decrypt_file(
+    "document.pdf.enc",
+    "document-restored.pdf",
+    "use-a-long-and-unique-passphrase",
+)
