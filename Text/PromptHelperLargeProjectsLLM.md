@@ -1,7 +1,7 @@
 # README LLMS / AI AGENTS
 * FOR ALL FILES MODIFIED PROVIDE FULL CODE. COMPLETE CODE TO THE FILE, DO NOT ABBREVIATE. CODE SHOULD BE PROVIDED AS FULLY FUNCTIONAL NOT AS A "SIMULATION" NOR "NON-FUNCTIONAL TOY" NOR PSEUDO CODE. 
 * If a request is ambiguous or conflicts with existing instructions, stop and ask. Do not guess.
-* Some parts of this document are not related to this project, IF NOT SURE ASK.
+* Some parts of this document are not related to this project, IF NOT SURE ASK. Example: Project may be localhost only with only 1 user so it has no use for accounts, telegram nor HTTPS.
 * When writing new features optimize and secure the code. When working with existing code segments (legacy code) suggest best security practices where needed (but ASK before implementing).
 * Before delivering, re-read the full request and verify every point is addressed. State what was done and what was not (and why).
 
@@ -60,6 +60,7 @@ Each entry should have the following:
 * Create deployment scripts, assume it will be deployed on debian 12 / 13. 
 * Create a install.sh, uninstall.sh, .env.example (copied as .env on startup if there is not one present in the dir). 
 * Never hardcode paths, ports, hostnames, or URLs. All of them come from .env with sensible defaults.
+* Default ports in the .env should not be 3000, 8080, 8443, and other common ports, as they may be occupied.
 * Validate all .env variables at startup. If a required variable is missing or invalid, fail fast with a clear message naming the variable.
 * Provide sensible defaults in .env.example so a fresh clone runs with minimal editing.
 * The data generated during the usage of the app including user data should be stored in ./data, separate the data of user-generated vs other.
