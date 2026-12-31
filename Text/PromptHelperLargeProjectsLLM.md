@@ -64,6 +64,7 @@ Each entry should have the following:
 * Validate all .env variables at startup. If a required variable is missing or invalid, fail fast with a clear message naming the variable.
 * Provide sensible defaults in .env.example so a fresh clone runs with minimal editing.
 * The data generated during the usage of the app including user data should be stored in ./data, separate the data of user-generated vs other.
+* Heavy downloads such as machine learning models / checkpoints, packages and etc can be cached to ./data/cache to avoid having to re-download every run. Wipe them only as needed.
 * Export all hardcoded variables to .env. Never hardcode secrets, tokens, or credentials in code. All secrets come from .env.
 * For web applications by default configure without HTTPS, however, allow for HTTPS with a domain if configured in .env.
 * Ensure it self-recovers after reboot. Log all errors.
