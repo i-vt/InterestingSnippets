@@ -58,7 +58,8 @@ Each entry should have the following:
 
 ## Deployment
 * Create deployment scripts, assume it will be deployed on debian 12 / 13. 
-* Create a install.sh, uninstall.sh, .env.example (copied as .env on startup if there is not one present in the dir). 
+* Create a `start.sh`, `install.sh`, `uninstall.sh`, `.env.example` (copied as `.env` on startup if there is not one present in the dir). `install.sh` sets it up persistently on the system surviving a reboot while start.sh just starts up the docker cleanly, removing old container if it's still hanging without persistence past reboot.
+* Add a reset.sh script that cleans all useless docker cache, takes down the old container and starts a new container. If `reset.sh --clean` then delete all ./data and start all over as needed.
 * Never hardcode paths, ports, hostnames, or URLs. All of them come from .env with sensible defaults.
 * Default ports in the .env should not be 3000, 8080, 8443, and other common ports, as they may be occupied. Pick random high ports ex.: 42342, 19941, and etc.
 * Validate all .env variables at startup. If a required variable is missing or invalid, fail fast with a clear message naming the variable.
