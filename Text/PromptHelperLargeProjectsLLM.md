@@ -60,7 +60,7 @@ Each entry should have the following:
 * Create deployment scripts, assume it will be deployed on debian 12 / 13. 
 * Create a install.sh, uninstall.sh, .env.example (copied as .env on startup if there is not one present in the dir). 
 * Never hardcode paths, ports, hostnames, or URLs. All of them come from .env with sensible defaults.
-* Default ports in the .env should not be 3000, 8080, 8443, and other common ports, as they may be occupied.
+* Default ports in the .env should not be 3000, 8080, 8443, and other common ports, as they may be occupied. Pick random high ports ex.: 42342, 19941, and etc.
 * Validate all .env variables at startup. If a required variable is missing or invalid, fail fast with a clear message naming the variable.
 * Provide sensible defaults in .env.example so a fresh clone runs with minimal editing.
 * The data generated during the usage of the app including user data should be stored in ./data, separate the data of user-generated vs other.
